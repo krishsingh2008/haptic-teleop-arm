@@ -12,6 +12,8 @@ This builds on [Gripatronic](https://github.com/krishsingh2008/gripatronic-glove
 
 ## Getting a finger to bend like mine
 
+This was my build process. The first video is my first ever prototype, and as I learned more, each version got closer to a hand I could actually use.
+
 | First prototype | Elastics added | Springing back |
 |---|---|---|
 | [![First prototype](docs/videos/1-first-prototype.gif)](docs/videos/1-first-prototype.mp4) | [![Elastics added](docs/videos/2-elastic-sequencing.gif)](docs/videos/2-elastic-sequencing.mp4) | [![Spring-back](docs/videos/3-elastic-spring-back.gif)](docs/videos/3-elastic-spring-back.mp4) |

@@ -1,4 +1,4 @@
-// PC simulation of the full hand running the real control code (firmware/haptic_hand/hand_logic.h).
+// PC simulation of the full hand running the real control code (haptic_hand/hand_logic.h).
 // Build + run:  g++ -O2 -std=c++17 sim.cpp -o sim && ./sim
 // Models: glove bend sensors, the glove<->hand link (cable or ESP-NOW with loss), MG90S servos
 // (50 Hz frames, load-dependent speed, stall at 11.2 N line pull), tendon + elastic return,
@@ -128,7 +128,7 @@ int main() {
   // self-check: the things the firmware promises
   int fails = 0;
   auto check = [&](bool ok, const char* what) { printf("%s  %s\n", ok ? "PASS" : "FAIL", what); fails += !ok; };
-  check(res[1].peak_force <= F_LIMIT * 1.35, "force limit keeps fingertip force near F_LIMIT over ESP-NOW");
+  check(res[1].peak_force <= F_LIMIT + 0.6, "force limit keeps fingertip force within 0.6 N of F_LIMIT over ESP-NOW (servo lag overshoot)");
   check(res[1].max_stall_s < 0.1 && res[2].max_stall_s > 1.0, "limit keeps servos out of stall; without it they sit stalled on the ball");
   check(res[1].open_after_drop_ms < 600, "hand opens within 0.6 s when the glove link drops");
   check(res[0].peak_amp < 5.0 && res[1].peak_amp < 5.0, "servo current stays under the 5 A supply with the limit on");

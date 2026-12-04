@@ -2,11 +2,13 @@
 
 A tendon-driven robot hand that copies my hand in real time, with a glove that lets me feel what each robot fingertip touches.
 
-**Status:** Prototyping. The rev C finger is designed and simulated, the firmware is written and simulated, and the electronics arrive mid-November 2026.
+**Status (Dec 3, 2026):** The v1 right hand is printed and assembled on its table stand. Its servos are wired to the ESP32-S3, and I'm bringing them up one at a time with a keyboard test page. Webcam control is written and comes next, then the glove.
 
 This builds on [Gripatronic](https://github.com/krishsingh2008/gripatronic-glove), the tendon glove I built in high school. Here the tendons drive a robot hand instead of my fingers.
 
-![Full hand CAD](docs/images/hand-cad-render.png)
+| The build | The CAD |
+|---|---|
+| ![v1 hand on its stand](docs/photos/hand-upright.jpg) | ![v1 hand CAD](docs/images/hand-v1-cad.png) |
 
 ## How it works
 
@@ -17,12 +19,14 @@ This builds on [Gripatronic](https://github.com/krishsingh2008/gripatronic-glove
                      (3-wire cable now, ESP-NOW wireless later, 100 Hz)
 ```
 
-- **Fingers:** 3D-printed, pinned hinges, curled by fishing-line tendons that servos wind onto spools. An elastic cord on the back of each knuckle opens the finger again.
-- **Closing order:** the base knuckle has to bend first, like a real finger, so the hand wraps an object instead of poking it. Rev C does this with a tendon lever arm that shrinks from 5.5 mm at the base to 3.5 mm at the tip, plus elastic tension you set per knuckle by turning an M2 screw.
-- **Hand:** three identical fingers, a shorter little finger, and a two-joint thumb that a sixth servo swings into opposition.
-- **Safety:** firmware caps each fingertip's force, so servos never sit stalled. If the glove link drops, the hand relaxes.
+- **Fingers:** 3D-printed with pinned hinges. Each finger is scaled 1.3x from my own hand. Fishing-line tendons wound onto servo spools curl the fingers, and elastic cord on the back of each knuckle opens them again.
+- **Elastic tension:** each knuckle's cord winds onto a small wheel glued to an M2 screw, so a screwdriver from the back sets the tension.
+- **Closing order:** the base knuckle bends first, like a real finger, so the hand wraps an object instead of poking it. Tendon lever arms shrink from 5.5 mm at the base to 3.5 mm at the tip.
+- **Thumb:** two joints on a carrier that a sixth servo in the palm swings into opposition.
+- **Forearm:** five servos in a printed tray behind the palm. The table stand holds the hand upright and carries the ESP32 board behind it.
+- **Safety:** the firmware caps each fingertip's force, so servos never sit stalled. If the glove link drops, the hand relaxes.
 
-![Elastic tensioner close-up](docs/images/elastic-cord-attachment.png)
+![Wiring the hand](docs/photos/hand-wiring.jpg)
 
 ## Results so far (simulated, not yet measured)
 
@@ -37,15 +41,15 @@ The real firmware runs against a model of the hand with MG90S servos, tendons, e
 | Hand opens after link loss | < 0.5 s | 0.38 s | — |
 | Tennis ball hold (full-hand CAD sim) | — | 5.0 N | — |
 
-![Simulated grab, link loss and release](docs/images/hand_sim.png)
-
 ## Roadmap
 
-- [x] Finger prototypes rev A and B, printed. Hinge fits calibrated with a printed test coupon
-- [x] Rev C finger: base-first closing, screw-tuned elastics
-- [x] Full hand CAD (palm, thumb, forearm servo tray)
+- [x] Finger prototypes rev A to G, printed and tested
+- [x] Full hand CAD, scaled from my hand, then switched to a right hand
 - [x] Firmware and full-hand simulation
-- [ ] One finger on a servo
+- [x] v1 hand printed and assembled, upright on a table stand
+- [x] Servos wired to the ESP32-S3, keyboard test tool
+- [ ] All six servos moving and tuned; line guides at the spools
+- [ ] Webcam control (sketch written)
 - [ ] Full hand mirrors the glove, wired, then wireless
 - [ ] Fingertip force sensing and glove feedback
 - [ ] 2-axis wrist
@@ -54,10 +58,12 @@ The real firmware runs against a model of the hand with MG90S servos, tendons, e
 ## Repo layout
 
 ```
-firmware/   one Arduino sketch for both boards (glove and hand)
-sim/        full-hand simulator and pin-map check
-cad/        parametric CadQuery source, STL/STEP parts, fit and tendon checks
-docs/       images and build log
+cad/v1/      current right hand: CadQuery source, STLs, print plates (Bambu P1S)
+cad/         earlier revisions (rev B/C parts and scripts)
+firmware/    haptic_hand (glove + hand), cam_hand (webcam), hand_keys (test tool), bring-up sketches
+sim/         full-hand simulator and pin-map check
+analysis/    upright-on-a-table tendon and elastic model
+docs/        build log, photos, images
 ```
 
 Build log: [docs/build-log.md](docs/build-log.md)

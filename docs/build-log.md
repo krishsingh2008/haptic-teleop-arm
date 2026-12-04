@@ -23,4 +23,25 @@
 
 **Simulation caught a bug.** My first force limiter let the fingertip reach about 5 N against a 3 N limit. The MG90S can't report its position, so the command ran far ahead of the servo and the limit acted too late. Capping how fast the command can change fixed it: the peak is now 3.5 N and no servo stalls.
 
-**Next.** Wire one finger to a servo, measure real stall current and lag, then build the full hand.
+**Scaled from my hand (Nov 14).** Every finger now has its own lengths, scaled 1.3x from a photo of my hand: middle 112 mm, ring 106, index 95, little 91, thumb 67.
+
+**Elastic tensioners, again (Nov 18-24).** The ratchet click-wheel was fiddly, so each elastic now winds onto a small wheel glued to an M2 screw: turn the screw, the cord winds on. The wheels give 4 turns (about 58 mm of cord). The elastics loop round 1.75 mm filament cross-pins instead of tied knot holes.
+
+**Upright on a table (Nov 21).** I want the hand standing fingers-up, so I modelled gravity on each segment. Each finger's base elastic has to pull at least 5 N at 100% stretch to lift the finger back open.
+
+**Right hand (Nov 30).** I switched to a right hand. The CAD stays left-handed, and the palm, tray, thumb carrier, comb and stand are mirrored when they're exported. The palm's front got one smooth knuckle curve instead of steps. The spools got 4 mm lips and a knot hole you thread the line through.
+
+**Tray and stand (Dec 1-3).** The MG90S connectors don't come off the cables, so the tray got a 5 mm slit in each servo frame for the cable. The first stand let the hand tip forward. The new one has a 208 x 112 mm base that reaches 70 mm out in front and holds the ESP32 terminal board behind the tray.
+
+![v1 hand, CAD in a fist](images/hand-v1-cad-fist.png)
+
+**Bring-up (Dec 3).** I built a keyboard test page (`firmware/hand_keys`) that drives any servo over USB from Chrome. What it turned up:
+- **Servo library bug.** Pressing index moved the ring and middle moved the pinky. ESP32Servo assumes 16 PWM channels, but the ESP32-S3 has 8, so two servos ended up sharing one. I replaced it with a small wrapper (`servo_ledc.h`) that lets the board pick a free channel for each pin.
+- **Split breadboard rails.** The power rails had a break in the middle, so some servos had no power until I bridged the gap.
+- **Mirror-image servos.** In the right-hand tray, three servos close clockwise and two counterclockwise. A per-pin reverse list means 0° is open for every finger and each one gets its full travel.
+- **A design miss.** The line leaves the spool about 25 mm higher than the hole it runs to in the tray wall. For the front servos that pulls it down at about 40°, so it rides off the bottom flange and jams under the spool. The fix is a printed guide at drum height in front of each spool.
+- **Still open.** Index, middle and thumb curl don't move yet, which looks like power or wiring.
+
+![Tray and servos](photos/hand-tray.jpg)
+
+**Next.** Get all six servos moving, print the line guides, find the thumb swing's real range, then run the hand from the webcam.

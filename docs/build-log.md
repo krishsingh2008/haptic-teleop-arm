@@ -56,4 +56,8 @@
 
 ![Tray and servos](photos/hand-tray.jpg)
 
-**Next.** Get all six servos moving, print the line guides, find the thumb swing's real range, then run the hand from the webcam.
+**Line guide (Dec 4).** The fix for the spool miss: a rail at drum height in front of the two front spools. Each line leaves its drum level, runs through a 2.5 mm slot over the rail, and only then drops to the wall. It slides down over the comb posts and the comb traps it, so the tray doesn't need reprinting. The back row needs no guide: the comb lifts those lines, so they pull up into each spool's top cone instead of down.
+
+![Line guide](images/line-guide.png)
+
+**Next.** Get all six servos moving, print the line guide, find the thumb swing's real range, then run the hand from the webcam.

@@ -10,6 +10,13 @@ This builds on [Gripatronic](https://github.com/krishsingh2008/gripatronic-glove
 |---|---|
 | ![v1 hand on its stand](docs/photos/hand-upright.jpg) | ![v1 hand CAD](docs/images/hand-v1-cad.png) |
 
+## Getting a finger to bend like mine
+
+| First prototype | Elastics added | Springing back |
+|---|---|---|
+| [![First prototype](docs/videos/1-first-prototype.gif)](docs/videos/1-first-prototype.mp4) | [![Elastics added](docs/videos/2-elastic-sequencing.gif)](docs/videos/2-elastic-sequencing.mp4) | [![Spring-back](docs/videos/3-elastic-spring-back.gif)](docs/videos/3-elastic-spring-back.mp4) |
+| The tip curled first, so it would poke an object instead of wrapping it | Elastics changed the bending order, but the finger didn't spring back, and gravity kept it bent | Working out how much elastic cord it takes to open the finger again |
+
 ## How it works
 
 ```

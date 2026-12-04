@@ -6,6 +6,10 @@
 
 **What testing showed.** Pulling the tendon curled the fingertip first and the base last, so the finger would poke an object instead of wrapping it. The tip anchor for the fishing line was also hard to tie.
 
+[![First prototype: the tip curls first](videos/1-first-prototype.gif)](videos/1-first-prototype.mp4)
+
+*First prototype (Nov 5): pulling the line curls the tip first.*
+
 ![Tendon path](images/tendon_path.png)
 
 **Finger rev C.**
@@ -27,7 +31,15 @@
 
 **Elastic tensioners, again (Nov 18-24).** The ratchet click-wheel was fiddly, so each elastic now winds onto a small wheel glued to an M2 screw: turn the screw, the cord winds on. The wheels give 4 turns (about 58 mm of cord). The elastics loop round 1.75 mm filament cross-pins instead of tied knot holes.
 
+[![Working out the spring-back](videos/3-elastic-spring-back.gif)](videos/3-elastic-spring-back.mp4)
+
+*Nov 24: working out how much elastic cord it takes to spring the finger back open.*
+
 **Upright on a table (Nov 21).** I want the hand standing fingers-up, so I modelled gravity on each segment. Each finger's base elastic has to pull at least 5 N at 100% stretch to lift the finger back open.
+
+[![Elastics changing the bending order](videos/2-elastic-sequencing.gif)](videos/2-elastic-sequencing.mp4)
+
+*Nov 21: elastics on the joints changed the order the knuckles bend in, but the finger didn't spring back up, and with gravity acting on it it stayed bent. That's what the model above is for.*
 
 **Right hand (Nov 30).** I switched to a right hand. The CAD stays left-handed, and the palm, tray, thumb carrier, comb and stand are mirrored when they're exported. The palm's front got one smooth knuckle curve instead of steps. The spools got 4 mm lips and a knot hole you thread the line through.
 

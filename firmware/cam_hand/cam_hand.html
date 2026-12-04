@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Hand</title>
+<style>
+:root { --bg: #f1f3f5; --panel: #fff; --ink: #1c2126; --muted: #5d6670; --line: #d5dade; --accent: #0f6e8c; --bar: #e8a33d; --ok: #1f9d6b; --bad: #c0392b; }
+@media (prefers-color-scheme: dark) { :root { --bg: #11161b; --panel: #182027; --ink: #e6eaee; --muted: #93a0ac; --line: #2a3540; --accent: #4cb6d6; --bar: #f0ad48; --ok: #34c98d; --bad: #ef6b5b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; padding: 16px; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; max-width: 1180px; margin: 0 auto; }
+.cam { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; }
+video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform: scaleX(-1); object-fit: cover; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+h1 { font-size: 20px; margin: 0; }
+.status { font-size: 13px; color: var(--muted); }
+.status.on { color: var(--ok); } .status.err { color: var(--bad); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bars { display: grid; grid-template-columns: 92px 1fr 42px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.track { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.fill { height: 100%; width: 0; background: var(--bar); transition: width .06s linear; }
+.pct { font: 12px ui-monospace, Menlo, monospace; text-align: right; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cam"><video id="v" playsinline muted></video><canvas id="o"></canvas></div>
+  <div class="card">
+    <h1>Cam Hand</h1>
+    <div id="st" class="status">Starting the camera…</div>
+    <div class="row"><button id="conn" class="primary">Connect ESP32</button></div>
+    <div class="row"><button id="calOpen">Calibrate: open hand</button><button id="calFist">Calibrate: fist</button></div>
+    <p class="hint">Hold your palm to the camera. Press "open hand" with your fingers spread and thumb out, then "fist" with your thumb tucked across. The bars should go 0 to 100% as you close.</p>
+    <div class="bars" id="bars"></div>
+    <div id="tx" class="status">Not sending (ESP32 not connected)</div>
+  </div>
+</div>
+
+<script type="module">
+import { FilesetResolver, HandLandmarker, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const NAMES = ["Thumb", "Index", "Middle", "Ring", "Pinky", "Thumb swing"];
+// landmark chains: finger bend = sum of the angles between bones along the chain
+const CHAINS = [[1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]];
+const $ = id => document.getElementById(id);
+const st = (t, c = "") => { $("st").textContent = t; $("st").className = "status " + c; };
+
+const sub = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z];
+const ang = (u, v) => { const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2], n = Math.hypot(...u) * Math.hypot(...v); return Math.acos(Math.max(-1, Math.min(1, d / n))) * 180 / Math.PI; };
+function bend(w, ids) { let s = 0; for (let k = 1; k < ids.length - 1; k++) s += ang(sub(w[ids[k]], w[ids[k - 1]]), sub(w[ids[k + 1]], w[ids[k]])); return s; }
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+// raw: 5 bend sums (deg) + thumb-tip-to-pinky-knuckle distance over palm width (smaller = thumb further across)
+const raw = w => [...CHAINS.map(c => bend(w, c)), dist(w[4], w[17]) / dist(w[5], w[17])];
+
+// self-check: a straight chain bends 0 deg, one right angle bends 90
+{ const P = (x, y) => ({ x, y, z: 0 }); const w = [P(0, 0), P(0, 1), P(0, 2), P(0, 3), P(1, 3)];
+  console.assert(Math.abs(bend(w, [0, 1, 2, 3])) < 1e-6 && Math.abs(bend(w, [0, 1, 2, 3, 4]) - 90) < 1e-6, "bend() self-check failed"); }
+
+// calibration (open, fist); defaults are typical, calibrating with your own hand is much better
+let cal = { open: [20, 25, 25, 25, 25, 2.0], fist: [110, 230, 230, 230, 230, 0.8] };
+try { const c = JSON.parse(localStorage.getItem("camHandCal")); if (c && c.open && c.fist) cal = c; } catch {}
+let lastRaw = null, out = [0, 0, 0, 0, 0, 0];
+const norm = r => r.map((v, i) => Math.round(100 * Math.max(0, Math.min(1, (v - cal.open[i]) / (cal.fist[i] - cal.open[i])))));
+function saveCal(which) { if (!lastRaw) { st("No hand in view: hold your hand up first.", "err"); return; } cal[which] = lastRaw.slice();
+  try { localStorage.setItem("camHandCal", JSON.stringify(cal)); } catch {} st(`Saved "${which}" pose.`, "on"); }
+$("calOpen").onclick = () => saveCal("open"); $("calFist").onclick = () => saveCal("fist");
+
+const bars = NAMES.map(n => { const l = document.createElement("span"); l.textContent = n; const t = document.createElement("div"); t.className = "track";
+  const f = document.createElement("div"); f.className = "fill"; t.appendChild(f); const p = document.createElement("span"); p.className = "pct"; p.textContent = "0%";
+  $("bars").append(l, t, p); return [f, p]; });
+
+// USB serial to the ESP32 (same as servo_keys)
+let writer = null;
+$("conn").onclick = async () => {
+  if (!("serial" in navigator)) { st("This browser can't talk to USB devices. Open this file in Chrome or Edge.", "err"); return; }
+  try { const port = await navigator.serial.requestPort(); await port.open({ baudRate: 115200 });
+    writer = port.writable.getWriter(); $("tx").textContent = "Sending to the ESP32"; $("tx").className = "status on";
+    port.addEventListener("disconnect", () => { writer = null; $("tx").textContent = "ESP32 unplugged"; $("tx").className = "status err"; });
+  } catch (e) { st(/busy|open/i.test(e.message) ? "Port is busy: close the Arduino Serial Monitor, then try again." : "Couldn't connect: " + e.message, "err"); }
+};
+const enc = new TextEncoder(); let lastSend = 0, sending = false;
+async function send(v) { if (!writer || sending) return; sending = true;
+  try { await writer.write(enc.encode("H " + v.join(" ") + "\n")); } catch { writer = null; } sending = false; }
+
+// camera + hand tracker
+const video = $("v"), ov = $("o"), ctx = ov.getContext("2d"), draw = new DrawingUtils(ctx);
+try { video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); await video.play(); }
+catch (e) { st("No camera: " + e.message + ". Allow camera access for this page and reload.", "err"); throw e; }
+st("Loading the hand tracker…");
+const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+const opts = d => ({ baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: d }, runningMode: "VIDEO", numHands: 1 });
+let hl; try { hl = await HandLandmarker.createFromOptions(files, opts("GPU")); } catch { hl = await HandLandmarker.createFromOptions(files, opts("CPU")); }
+st("Tracking. Hold your hand up.", "on");
+
+let lastT = -1;
+function frame() {
+  requestAnimationFrame(frame);
+  if (video.currentTime === lastT) return; lastT = video.currentTime;
+  ov.width = video.videoWidth; ov.height = video.videoHeight;
+  const r = hl.detectForVideo(video, performance.now());
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  if (!r.landmarks.length) { lastRaw = null; return; }      // nothing sent: the ESP32 opens the hand after 1 s
+  draw.drawConnectors(r.landmarks[0], HandLandmarker.HAND_CONNECTIONS, { color: "#4cb6d6", lineWidth: 3 });
+  draw.drawLandmarks(r.landmarks[0], { color: "#f0ad48", radius: 3 });
+  lastRaw = raw(r.worldLandmarks[0]);
+  const n = norm(lastRaw);
+  out = out.map((o, i) => Math.round(0.5 * o + 0.5 * n[i]));   // light smoothing against jitter
+  out.forEach((v, i) => { bars[i][0].style.width = v + "%"; bars[i][1].textContent = v + "%"; });
+  const now = performance.now(); if (now - lastSend > 33) { lastSend = now; send(out); }   // ~30 Hz
+}
+frame();
+</script>
+</body>
+</html>

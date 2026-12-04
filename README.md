@@ -8,7 +8,7 @@ This builds on [Gripatronic](https://github.com/krishsingh2008/gripatronic-glove
 
 | The build | The CAD |
 |---|---|
-| ![v1 hand on its stand](docs/photos/hand-upright.jpg) | ![v1 hand CAD](docs/images/hand-v1-cad.png) |
+| <img src="docs/photos/hand-upright.jpg" alt="v1 hand on its stand" height="500"> | <img src="docs/images/hand-v1-cad.png" alt="v1 hand CAD" height="500"> |
 
 ## Getting a finger to bend like mine
 

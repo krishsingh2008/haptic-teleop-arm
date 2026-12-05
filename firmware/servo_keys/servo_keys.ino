@@ -19,7 +19,7 @@ void go(int a) {
 void setup() {
   Serial.begin(115200);
   sv.setPeriodHertz(50);
-  sv.attach(SERVO_PIN, 500, 2400);
+  sv.attach(SERVO_PIN, 500, 2500);
   go(90);                       // starts in the middle so either arrow key has room
 }
 

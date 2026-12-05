@@ -41,7 +41,7 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
       <button id="pull">Close ↑</button><button id="rel">Open ↓</button><button id="zero">This one to start</button><button id="allzero">All to start</button>
       <button id="mOut">Swing: mark OUT</button><button id="mIn">Swing: mark IN</button>
     </div>
-    <p class="keys"><kbd>1</kbd>–<kbd>6</kbd> or click to pick a servo · <kbd>↑</kbd> close 5° · <kbd>↓</kbd> open 5° · hold <kbd>Shift</kbd> for 1° · <kbd>0</kbd> this one to its start (0°, thumb swing 40°)</p>
+    <p class="keys"><kbd>1</kbd>–<kbd>6</kbd> or click to pick a servo · <kbd>↑</kbd> close 5° · <kbd>↓</kbd> open 5° · hold <kbd>Shift</kbd> for 1° · <kbd>0</kbd> this one to its start (0°, thumb swing 38°)</p>
     <p class="keys">Thumb swing: pick 6, step with Shift + arrows until the thumb is as far out to the side as it goes, press <b>Swing: mark OUT</b>. Then step until it's as far in toward the palm as it goes (stop at the first buzz, back off 2°), press <b>Swing: mark IN</b>.</p>
   </div>
   <div class="card">
@@ -54,7 +54,7 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
   // S1..S6 in the order the sketch numbers them; fw = position in the firmware's thumb..pinky arrays
   const S = [
     { n: 1, name: "Index", pin: 12 }, { n: 2, name: "Middle", pin: 13 }, { n: 3, name: "Ring", pin: 14 },
-    { n: 4, name: "Pinky", pin: 15 }, { n: 5, name: "Thumb curl", pin: 11 }, { n: 6, name: "Thumb swing", pin: 16, min: 40, max: 95 }].map(s => ({ min: 0, max: 180, ...s }));   // swing: measured hard stops
+    { n: 4, name: "Pinky", pin: 15 }, { n: 5, name: "Thumb curl", pin: 11 }, { n: 6, name: "Thumb swing", pin: 16, min: 38, max: 90 }].map(s => ({ min: 0, max: 180, ...s }));   // swing: measured hard stops
   const $ = id => document.getElementById(id);
   let sel = 0, writer = null;
   const ang = S.map(s => s.min);

@@ -14,16 +14,16 @@ const int REVERSED_PINS[] = {11, 13, 14};
 const int PULSE_MIN = 500;
 
 // Hard stops for servos that can't use the full range: {pin, lowest deg, highest deg}. Every sketch obeys these.
-// 16 thumb swing: measured Dec 5, it only moves freely between 40 and 95.
-const int LIMITS[][3] = {{16, 40, 95}};
+// 16 thumb swing: measured Dec 5, it only moves freely between 38 and 90 (measured as 40-95 on the old 500-2400 us scale).
+const int LIMITS[][3] = {{16, 38, 90}};
 
 class Servo {
-  int pin_ = -1, lo_ = 500, hi_ = 2400;
+  int pin_ = -1, lo_ = 500, hi_ = 2500;
   bool rev_ = false;
   int min_ = 0, max_ = 180;
  public:
   void setPeriodHertz(int) {}                       // always 50 Hz
-  bool attach(int pin, int lo = 500, int hi = 2400) {
+  bool attach(int pin, int lo = 500, int hi = 2500) {   // 500-2500 us = the full 180 deg on these MG90S
     pin_ = pin; lo_ = lo; hi_ = hi;
     for (int p : REVERSED_PINS) if (p == pin) rev_ = true;
     for (auto& L : LIMITS) if (L[0] == pin) { min_ = L[1]; max_ = L[2]; }

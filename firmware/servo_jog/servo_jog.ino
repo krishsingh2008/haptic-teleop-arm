@@ -20,7 +20,7 @@ void setup() {
   Serial.begin(115200);
   for (int i = 1; i <= 6; i++) {           // one at a time: six starting together can trip the supply
     s[i].setPeriodHertz(50);
-    s[i].attach(PIN[i], 500, 2400);
+    s[i].attach(PIN[i], 500, 2500);
     put(i, 0);
     delay(150);
   }

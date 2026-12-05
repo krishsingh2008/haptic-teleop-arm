@@ -16,7 +16,7 @@ const int LINK_TX = 17, LINK_RX = 18;                      // cable mode: TX of 
 #if ROLE_HAND
 #include "servo_ledc.h"   // not ESP32Servo: it mixes up channels on the S3
 const int SERVO_PIN[N_SERVOS] = {11, 12, 13, 14, 15, 16};  // signal wires only; servo power comes straight from the 5 V 5 A supply
-const float S6_OUT = 40, S6_IN = 95;                        // thumb swing servo angle: out to the side (open hand), in toward the palm. Measure with hand_keys
+const float S6_OUT = 38, S6_IN = 90;                        // thumb swing servo angle: out to the side (open hand), in toward the palm. Measure with hand_keys
 const float THUMB_ROT_DEG = fabsf(S6_IN - S6_OUT);         // swing travel at full thumb bend
 const float OPEN[N_FINGERS] = {0, 0, 0, 0, 0};             // thumb..pinky: servo angle where that line is just snug (find it with servo_jog). 0.24 mm of line per deg (thumb 0.23)
 const float FIST[N_FINGERS] = {110, 141, 141, 141, 141};   // thumb..pinky: degrees PAST OPEN for a full fist. fingers 141 = full fist on the r 14 drum; thumb on r 13
@@ -46,7 +46,7 @@ void setup() {
   analogReadResolution(12);
 #if ROLE_HAND
   // one servo at a time: six starting together can trip the supply's overload cutoff
-  for (int i = 0; i < N_SERVOS; i++) { servo[i].setPeriodHertz(50); servo[i].attach(SERVO_PIN[i], 500, 2400); servo[i].write(i == 5 ? s6(0) : (int)OPEN[i]); delay(150); }
+  for (int i = 0; i < N_SERVOS; i++) { servo[i].setPeriodHertz(50); servo[i].attach(SERVO_PIN[i], 500, 2500); servo[i].write(i == 5 ? s6(0) : (int)OPEN[i]); delay(150); }
   for (int i = 0; i < N_FINGERS; i++) { ctl[i].fist_deg = FIST[i]; fsr_zero[i] = analogRead(SENSOR_PIN[i]); }  // boot with nothing touching the tips
 #else
   for (int i = 0; i < N_FINGERS; i++) { pinMode(BUZZ_PIN[i], OUTPUT); smooth[i] = analogRead(SENSOR_PIN[i]); }

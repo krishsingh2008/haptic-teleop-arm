@@ -5,8 +5,8 @@
 #include "servo_ledc.h"   // not ESP32Servo: it mixes up channels on the S3
 
 const int PIN[7] = {-1, 12, 13, 14, 15, 11, 16};          // S1 index, S2 middle, S3 ring, S4 pinky, S5 thumb curl, S6 thumb swing
-const int MIN_DEG[7] = {0, 0, 0, 0, 0, 0, 38};            // thumb swing only moves 38-90 (hard stop is in servo_ledc.h)
-const int MAX_DEG[7] = {0, 180, 180, 180, 180, 180, 90};
+const int MIN_DEG[7] = {0, 0, 0, 0, 0, 0, 83};            // thumb swing only moves 83-135 (hard stop is in servo_ledc.h)
+const int MAX_DEG[7] = {0, 180, 180, 180, 180, 180, 135};
 
 Servo sv[7];
 int deg[7];

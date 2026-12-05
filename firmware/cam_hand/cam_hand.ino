@@ -8,7 +8,7 @@
 const int SERVO_PIN[6] = {11, 12, 13, 14, 15, 16};   // thumb, index, middle, ring, pinky, thumb swing (same as haptic_hand)
 const float OPEN[5] = {0, 0, 0, 0, 0};                // servo angle where each line is just snug; copy from haptic_hand
 const float FIST[5] = {110, 141, 141, 141, 141};      // degrees past OPEN for a full fist; copy from haptic_hand
-const float S6_OUT = 38, S6_IN = 90;                   // thumb swing servo angle: out to the side (open hand), in toward the palm. Measure with hand_keys
+const float S6_OUT = 83, S6_IN = 135;                   // thumb swing servo angle: out to the side (open hand), in toward the palm. Measure with hand_keys
 const float MAX_STEP = 6;                             // deg per 20 ms tick: a tracking glitch can't yank the line
 const uint32_t TIMEOUT_MS = 1000;                     // no message for 1 s (hand left the frame, page closed) -> hand opens
 

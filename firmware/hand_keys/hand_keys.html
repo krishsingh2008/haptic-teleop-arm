@@ -38,10 +38,10 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
   <div class="grid" id="grid"></div>
   <div class="card">
     <div class="row">
-      <button id="pull">Close ↑</button><button id="rel">Open ↓</button><button id="zero">This one to 0°</button><button id="allzero">All to 0°</button>
+      <button id="pull">Close ↑</button><button id="rel">Open ↓</button><button id="zero">This one to start</button><button id="allzero">All to start</button>
       <button id="mOut">Swing: mark OUT</button><button id="mIn">Swing: mark IN</button>
     </div>
-    <p class="keys"><kbd>1</kbd>–<kbd>6</kbd> or click to pick a servo · <kbd>↑</kbd> close 5° · <kbd>↓</kbd> open 5° · hold <kbd>Shift</kbd> for 1° · <kbd>0</kbd> this one to 0°</p>
+    <p class="keys"><kbd>1</kbd>–<kbd>6</kbd> or click to pick a servo · <kbd>↑</kbd> close 5° · <kbd>↓</kbd> open 5° · hold <kbd>Shift</kbd> for 1° · <kbd>0</kbd> this one to its start (0°, thumb swing 40°)</p>
     <p class="keys">Thumb swing: pick 6, step with Shift + arrows until the thumb is as far out to the side as it goes, press <b>Swing: mark OUT</b>. Then step until it's as far in toward the palm as it goes (stop at the first buzz, back off 2°), press <b>Swing: mark IN</b>.</p>
   </div>
   <div class="card">
@@ -54,10 +54,10 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
   // S1..S6 in the order the sketch numbers them; fw = position in the firmware's thumb..pinky arrays
   const S = [
     { n: 1, name: "Index", pin: 12 }, { n: 2, name: "Middle", pin: 13 }, { n: 3, name: "Ring", pin: 14 },
-    { n: 4, name: "Pinky", pin: 15 }, { n: 5, name: "Thumb curl", pin: 11 }, { n: 6, name: "Thumb swing", pin: 16 }].map(s => ({ ...s, max: 180 }));
+    { n: 4, name: "Pinky", pin: 15 }, { n: 5, name: "Thumb curl", pin: 11 }, { n: 6, name: "Thumb swing", pin: 16, min: 40, max: 95 }].map(s => ({ min: 0, max: 180, ...s }));   // swing: measured hard stops
   const $ = id => document.getElementById(id);
   let sel = 0, writer = null;
-  const ang = [0, 0, 0, 0, 0, 0];
+  const ang = S.map(s => s.min);
   let sw = { out: null, in: null };
   try { const m = JSON.parse(localStorage.getItem("handKeysSwing")); if (m && "out" in m) sw = m; } catch {}
 
@@ -68,7 +68,7 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
     b.onclick = () => pick(i); grid.appendChild(b); return b; });
   function render() {
     tiles.forEach((t, i) => { t.setAttribute("aria-pressed", String(i === sel)); t.querySelector(".deg").textContent = ang[i] + "°";
-      t.querySelector(".fill").style.width = (100 * ang[i] / S[i].max) + "%"; });
+      t.querySelector(".fill").style.width = (100 * (ang[i] - S[i].min) / (S[i].max - S[i].min)) + "%"; });
     $("out").textContent = `const float S6_OUT = ${sw.out ?? "?"}, S6_IN = ${sw.in ?? "?"};   // thumb swing servo angle: out to the side, in toward the palm`;
     try { localStorage.setItem("handKeysSwing", JSON.stringify(sw)); } catch {}
   }
@@ -76,7 +76,7 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
 
   const enc = new TextEncoder();
   async function send(i, d) {
-    ang[i] = Math.max(0, Math.min(S[i].max, d)); render();
+    ang[i] = Math.max(S[i].min, Math.min(S[i].max, d)); render();
     if (writer) try { await writer.write(enc.encode(`S ${S[i].n} ${ang[i]}\n`)); } catch { writer = null; st("Lost the ESP32. Reconnect.", "err"); }
   }
   const st = (t, c = "") => { $("st").textContent = t; $("st").className = "status " + c; };
@@ -96,16 +96,16 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
   const step = e => (e && e.shiftKey ? 1 : 5);
   $("pull").onclick = e => send(sel, ang[sel] + step(e));
   $("rel").onclick = e => send(sel, ang[sel] - step(e));
-  $("zero").onclick = () => send(sel, 0);
+  $("zero").onclick = () => send(sel, S[sel].min);
   $("mOut").onclick = () => { sw.out = ang[5]; render(); };
   $("mIn").onclick = () => { sw.in = ang[5]; render(); };
   $("copy").onclick = async () => { try { await navigator.clipboard.writeText($("out").textContent); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Select and copy"; } setTimeout(() => $("copy").textContent = "Copy", 1500); };
-  $("allzero").onclick = () => S.forEach((_, i) => send(i, 0));
+  $("allzero").onclick = () => S.forEach((s, i) => send(i, s.min));
   addEventListener("keydown", e => {
     if (e.key >= "1" && e.key <= "6") pick(+e.key - 1);
     else if (e.key === "ArrowUp") send(sel, ang[sel] + step(e));     // up = close (pull the line in)
     else if (e.key === "ArrowDown") send(sel, ang[sel] - step(e));
-    else if (e.key === "0") send(sel, 0);
+    else if (e.key === "0") send(sel, S[sel].min);
     else return;
     e.preventDefault();
   });

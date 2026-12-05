@@ -13,18 +13,25 @@ const int REVERSED_PINS[] = {11, 13, 14};
 // moved with it, so it wasn't the cause.)
 const int PULSE_MIN = 500;
 
+// Hard stops for servos that can't use the full range: {pin, lowest deg, highest deg}. Every sketch obeys these.
+// 16 thumb swing: measured Dec 5, it only moves freely between 40 and 95.
+const int LIMITS[][3] = {{16, 40, 95}};
+
 class Servo {
   int pin_ = -1, lo_ = 500, hi_ = 2400;
   bool rev_ = false;
+  int min_ = 0, max_ = 180;
  public:
   void setPeriodHertz(int) {}                       // always 50 Hz
   bool attach(int pin, int lo = 500, int hi = 2400) {
     pin_ = pin; lo_ = lo; hi_ = hi;
     for (int p : REVERSED_PINS) if (p == pin) rev_ = true;
+    for (auto& L : LIMITS) if (L[0] == pin) { min_ = L[1]; max_ = L[2]; }
     return ledcAttach(pin, 50, 14);                 // 14 bits over 20 ms = ~1.2 us steps
   }
   void write(int deg) {
     if (pin_ < 0) return;
+    deg = constrain(deg, min_, max_);
     float k = (hi_ - lo_) / 180.0f;                 // us per degree, so 1 step here is ~1 real degree
     long us = rev_ ? lroundf(hi_ - deg * k) : lroundf(PULSE_MIN + deg * k);
     us = constrain(us, (long)PULSE_MIN, (long)hi_);

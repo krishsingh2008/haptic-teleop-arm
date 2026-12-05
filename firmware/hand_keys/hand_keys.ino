@@ -5,7 +5,8 @@
 #include "servo_ledc.h"   // not ESP32Servo: it mixes up channels on the S3
 
 const int PIN[7] = {-1, 12, 13, 14, 15, 11, 16};          // S1 index, S2 middle, S3 ring, S4 pinky, S5 thumb curl, S6 thumb swing
-const int MAX_DEG[7] = {0, 180, 180, 180, 180, 180, 180};
+const int MIN_DEG[7] = {0, 0, 0, 0, 0, 0, 40};            // thumb swing only moves 40-95 (hard stop is in servo_ledc.h)
+const int MAX_DEG[7] = {0, 180, 180, 180, 180, 180, 95};
 
 Servo sv[7];
 int deg[7];
@@ -13,7 +14,7 @@ char buf[32];
 int len = 0;
 
 void put(int i, int d) {
-  deg[i] = constrain(d, 0, MAX_DEG[i]);
+  deg[i] = constrain(d, MIN_DEG[i], MAX_DEG[i]);
   sv[i].write(deg[i]);
 }
 
@@ -24,7 +25,7 @@ void setup() {
   for (int i = 1; i <= 6; i++) {          // one at a time: six starting together can trip the supply
     sv[i].setPeriodHertz(50);
     sv[i].attach(PIN[i], 500, 2400);
-    put(i, 0);
+    put(i, MIN_DEG[i]);
     delay(150);
   }
   report();

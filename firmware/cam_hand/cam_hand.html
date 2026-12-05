@@ -37,14 +37,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div id="st" class="status">Starting the camera…</div>
     <div class="row"><button id="conn" class="primary">Connect ESP32</button></div>
     <div class="row"><button id="calOpen">Calibrate: open hand</button><button id="calFist">Calibrate: fist</button></div>
-    <p class="hint">Hold your palm to the camera. Press "open hand" with your fingers spread and thumb out, then "fist" with your thumb tucked across. The bars should go 0 to 100% as you close.</p>
+    <p class="hint">Works at any angle or distance (it measures joint angles in 3D), but it's most accurate with your palm facing the camera. Hold your palm to the camera. Press "open hand" with your fingers spread and thumb out, then "fist" with your thumb tucked across. The bars should go 0 to 100% as you close.</p>
     <div class="bars" id="bars"></div>
     <div id="tx" class="status">Not sending (ESP32 not connected)</div>
+    <div id="q" class="status"></div>
   </div>
 </div>
 
 <script type="module">
-import { FilesetResolver, HandLandmarker, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
 const NAMES = ["Thumb", "Index", "Middle", "Ring", "Pinky", "Thumb swing"];
 // landmark chains: finger bend = sum of the angles between bones along the chain
@@ -67,6 +68,32 @@ const raw = w => [...CHAINS.map(c => bend(w, c)), dist(w[4], w[17]) / dist(w[5],
 let cal = { open: [20, 25, 25, 25, 25, 2.0], fist: [110, 230, 230, 230, 230, 0.8] };
 try { const c = JSON.parse(localStorage.getItem("camHandCal")); if (c && c.open && c.fist) cal = c; } catch {}
 let lastRaw = null, out = [0, 0, 0, 0, 0, 0];
+
+// One Euro filter: heavy smoothing while a finger is still (kills jitter), almost none while it moves fast (no lag).
+// trust < 1 smooths harder, used when the hand is edge-on and the tracker is guessing at hidden fingers.
+class OneEuro {
+  constructor(minCut = 1.5, beta = 0.05, dCut = 1) { Object.assign(this, { minCut, beta, dCut, x: null, dx: 0, t: 0 }); }
+  static a(cut, dt) { return 1 / (1 + 1 / (2 * Math.PI * cut * dt)); }
+  f(x, t, trust = 1) {
+    if (this.x === null) { this.x = x; this.t = t; return x; }
+    const dt = Math.max(1e-3, t - this.t); this.t = t;
+    this.dx += OneEuro.a(this.dCut, dt) * ((x - this.x) / dt - this.dx);
+    this.x += OneEuro.a((this.minCut + this.beta * Math.abs(this.dx)) * trust, dt) * (x - this.x);
+    return this.x;
+  }
+}
+const filt = NAMES.map(() => new OneEuro());
+{ // self-check: a still finger with ±5% jitter comes out within ±1.5%, a fast 0->100% close is followed within 3 frames
+  const F = new OneEuro(); let y = 0; for (let k = 0; k < 60; k++) y = F.f(50 + (k % 2 ? 5 : -5), k / 30);
+  const G = new OneEuro(); G.f(0, 0); let z = 0; for (let k = 1; k <= 3; k++) z = G.f(100 * Math.min(1, k / 2), k / 30);
+  console.assert(Math.abs(y - 50) < 1.5 && z > 85, "OneEuro self-check failed", y, z); }
+
+// palm facing the camera = 1, edge-on = 0 (from the world-space palm normal)
+function facing(w) {
+  const a = sub(w[5], w[0]), b = sub(w[17], w[0]);
+  const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  return Math.abs(n[2]) / Math.hypot(...n);
+}
 const norm = r => r.map((v, i) => Math.round(100 * Math.max(0, Math.min(1, (v - cal.open[i]) / (cal.fist[i] - cal.open[i])))));
 function saveCal(which) { if (!lastRaw) { st("No hand in view: hold your hand up first.", "err"); return; } cal[which] = lastRaw.slice();
   try { localStorage.setItem("camHandCal", JSON.stringify(cal)); } catch {} st(`Saved "${which}" pose.`, "on"); }
@@ -90,7 +117,7 @@ async function send(v) { if (!writer || sending) return; sending = true;
   try { await writer.write(enc.encode("H " + v.join(" ") + "\n")); } catch { writer = null; } sending = false; }
 
 // camera + hand tracker
-const video = $("v"), ov = $("o"), ctx = ov.getContext("2d"), draw = new DrawingUtils(ctx);
+const video = $("v"), ov = $("o"), ctx = ov.getContext("2d");
 try { video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); await video.play(); }
 catch (e) { st("No camera: " + e.message + ". Allow camera access for this page and reload.", "err"); throw e; }
 st("Loading the hand tracker…");
@@ -99,20 +126,44 @@ const opts = d => ({ baseOptions: { modelAssetPath: "https://storage.googleapis.
 let hl; try { hl = await HandLandmarker.createFromOptions(files, opts("GPU")); } catch { hl = await HandLandmarker.createFromOptions(files, opts("CPU")); }
 st("Tracking. Hold your hand up.", "on");
 
-let lastT = -1;
+let lastT = -1, frames = 0, fps = 0, fpsT = performance.now() / 1000, seenT = -1;
+const FINGERS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]];
+// each finger drawn in a colour from blue (open) to orange (closed), with its % at the fingertip
+function drawHand(L, v) {
+  const X = p => p.x * ov.width, Y = p => p.y * ov.height;
+  ctx.lineCap = "round"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.45)";
+  ctx.beginPath(); [5, 9, 13, 17].forEach((k, j) => j ? ctx.lineTo(X(L[k]), Y(L[k])) : ctx.moveTo(X(L[k]), Y(L[k]))); ctx.stroke();
+  FINGERS.forEach((c, i) => {
+    const col = `hsl(${200 - 1.8 * v[i]}, 85%, 55%)`;
+    ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.beginPath(); c.forEach((k, j) => j ? ctx.lineTo(X(L[k]), Y(L[k])) : ctx.moveTo(X(L[k]), Y(L[k]))); ctx.stroke();
+    ctx.fillStyle = col; c.forEach(k => { ctx.beginPath(); ctx.arc(X(L[k]), Y(L[k]), 4, 0, 7); ctx.fill(); });
+    const tip = L[c[4]];                                      // canvas is mirrored by CSS, so flip text back to read normally
+    ctx.save(); ctx.translate(X(tip), Y(tip) - 14); ctx.scale(-1, 1); ctx.font = "bold 16px system-ui"; ctx.textAlign = "center";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.strokeText(v[i] + "%", 0, 0); ctx.fillStyle = "#fff"; ctx.fillText(v[i] + "%", 0, 0); ctx.restore();
+  });
+}
 function frame() {
   requestAnimationFrame(frame);
   if (video.currentTime === lastT) return; lastT = video.currentTime;
   ov.width = video.videoWidth; ov.height = video.videoHeight;
   const r = hl.detectForVideo(video, performance.now());
   ctx.clearRect(0, 0, ov.width, ov.height);
-  if (!r.landmarks.length) { lastRaw = null; return; }      // nothing sent: the ESP32 opens the hand after 1 s
-  draw.drawConnectors(r.landmarks[0], HandLandmarker.HAND_CONNECTIONS, { color: "#4cb6d6", lineWidth: 3 });
-  draw.drawLandmarks(r.landmarks[0], { color: "#f0ad48", radius: 3 });
-  lastRaw = raw(r.worldLandmarks[0]);
+  const t = performance.now() / 1000;
+  frames++; if (t - fpsT > 1) { fps = frames / (t - fpsT); frames = 0; fpsT = t; }
+  if (!r.landmarks.length) {                                 // nothing sent: the ESP32 opens the hand after 1 s
+    lastRaw = null; $("q").textContent = `${fps.toFixed(0)} fps · no hand in view`; $("q").className = "status err"; return;
+  }
+  if (t - seenT > 0.5) filt.forEach(f => f.x = null);       // hand just came back: start fresh, don't glide from the old pose
+  seenT = t;
+  const w = r.worldLandmarks[0], L = r.landmarks[0];
+  const face = facing(w), trust = Math.max(0.25, Math.min(1, (face - 0.15) / 0.35));
+  lastRaw = raw(w);
   const n = norm(lastRaw);
-  out = out.map((o, i) => Math.round(0.5 * o + 0.5 * n[i]));   // light smoothing against jitter
+  out = n.map((v, i) => Math.round(Math.max(0, Math.min(100, filt[i].f(v, t, trust)))));
   out.forEach((v, i) => { bars[i][0].style.width = v + "%"; bars[i][1].textContent = v + "%"; });
+  drawHand(L, out);
+  $("q").textContent = `${fps.toFixed(0)} fps · palm facing ${Math.round(face * 100)}%` + (trust < 0.6 ? " · edge-on, smoothing harder" : "");
+  $("q").className = "status " + (trust < 0.6 ? "err" : "on");
   const now = performance.now(); if (now - lastSend > 33) { lastSend = now; send(out); }   // ~30 Hz
 }
 frame();

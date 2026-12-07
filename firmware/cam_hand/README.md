@@ -17,6 +17,12 @@ Same as the main firmware: signal wires on GPIO 11 (thumb), 12 (index), 13 (midd
 16 (thumb swing). Servo power from the 5 V supply, **ground shared with the ESP32**. Only plug in the servos you
 have built; the others' pins just sit idle.
 
+## Buttons
+- **Camera on / off:** off turns the webcam off and stops sending, so the hand opens after 1 s and waits. On starts it again.
+- **Finger angles / Tip distance:** two ways to measure each finger. *Finger angles* adds up the bend at every joint.
+  *Tip distance* uses how close each fingertip is to the centre of your palm. Each mode keeps its own calibration,
+  so calibrate open hand and fist once in each.
+
 ## What you see
 Your hand is drawn over the video, each finger coloured blue (open) to orange (closed) with its % at the tip. The
 line under the bars shows frames per second and how squarely your palm faces the camera.

@@ -21,6 +21,8 @@ button { font: inherit; color: var(--ink); background: transparent; border: 1px 
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+button#camBtn[aria-pressed="false"] { color: var(--bad); border-color: var(--bad); }
 .bars { display: grid; grid-template-columns: 92px 1fr 42px; gap: 6px 10px; align-items: center; font-size: 13px; }
 .track { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
 .fill { height: 100%; width: 0; background: var(--bar); transition: width .06s linear; }
@@ -35,9 +37,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <div class="card">
     <h1>Cam Hand</h1>
     <div id="st" class="status">Starting the camera…</div>
-    <div class="row"><button id="conn" class="primary">Connect ESP32</button></div>
+    <div class="row"><button id="conn" class="primary">Connect ESP32</button><button id="camBtn" aria-pressed="true">Camera on</button></div>
+    <div class="row" role="group" aria-label="How finger bend is measured"><button id="mAngles">Finger angles</button><button id="mDist">Tip distance</button></div>
     <div class="row"><button id="calOpen">Calibrate: open hand</button><button id="calFist">Calibrate: fist</button></div>
-    <p class="hint">Works at any angle or distance (it measures joint angles in 3D), but it's most accurate with your palm facing the camera. Hold your palm to the camera. Press "open hand" with your fingers spread and thumb out, then "fist" with your thumb tucked across. The bars should go 0 to 100% as you close.</p>
+    <p class="hint" id="modeHint"></p>
+    <p class="hint">Hold your palm to the camera. Press "open hand" with your fingers spread and thumb out, then "fist" with your thumb tucked across. The bars should go 0 to 100% as you close.</p>
     <div class="bars" id="bars"></div>
     <div id="tx" class="status">Not sending (ESP32 not connected)</div>
     <div id="q" class="status"></div>
@@ -64,9 +68,29 @@ const raw = w => [...CHAINS.map(c => bend(w, c)), dist(w[4], w[17]) / dist(w[5],
 { const P = (x, y) => ({ x, y, z: 0 }); const w = [P(0, 0), P(0, 1), P(0, 2), P(0, 3), P(1, 3)];
   console.assert(Math.abs(bend(w, [0, 1, 2, 3])) < 1e-6 && Math.abs(bend(w, [0, 1, 2, 3, 4]) - 90) < 1e-6, "bend() self-check failed"); }
 
-// calibration (open, fist); defaults are typical, calibrating with your own hand is much better
-let cal = { open: [20, 25, 25, 25, 25, 2.0], fist: [110, 230, 230, 230, 230, 0.8] };
-try { const c = JSON.parse(localStorage.getItem("camHandCal")); if (c && c.open && c.fist) cal = c; } catch {}
+// "distance" mode: each fingertip's distance from the palm centre, over the palm's length (wrist to middle knuckle),
+// so it doesn't change with how far the hand is from the camera. Thumb swing is the same in both modes.
+const palmC = w => [0, 5, 9, 13, 17].reduce((a, k) => ({ x: a.x + w[k].x / 5, y: a.y + w[k].y / 5, z: a.z + w[k].z / 5 }), { x: 0, y: 0, z: 0 });
+const rawDist = w => { const c = palmC(w), L = dist(w[0], w[9]); return [...[4, 8, 12, 16, 20].map(k => dist(w[k], c) / L), dist(w[4], w[17]) / dist(w[5], w[17])]; };
+{ // self-check: a fingertip folded back toward the palm reads smaller than one stretched out
+  const P = (x, y) => ({ x, y, z: 0 }); const w = Array.from({ length: 21 }, () => P(0, 0));
+  [[0, 0, 0], [5, -2, 4], [9, 0, 4], [13, 1, 4], [17, 2, 4], [8, -2, 8]].forEach(([k, x, y]) => w[k] = P(x, y));
+  const out = rawDist(w)[1]; w[8] = P(-2, 3); console.assert(rawDist(w)[1] < out, "rawDist self-check failed"); }
+
+// calibration (open, fist) per mode; defaults are typical, calibrating with your own hand is much better
+const MODES = {
+  angles: { key: "camHandCal", raw, open: [20, 25, 25, 25, 25, 2.0], fist: [110, 230, 230, 230, 230, 0.8],
+    hint: "Finger angles: adds up the bend at every joint in 3D. Works at any angle or distance, most accurate with your palm facing the camera." },
+  distance: { key: "camHandCalDist", raw: rawDist, open: [1.0, 2.0, 2.1, 2.0, 1.8, 2.0], fist: [0.6, 0.8, 0.8, 0.8, 0.8, 0.8],
+    hint: "Tip distance: how close each fingertip is to your palm. Simpler, and doesn't care how the joints bend on the way. Calibrate again after switching." } };
+let mode = "angles", cal;
+try { if (localStorage.getItem("camHandMode") in MODES) mode = localStorage.getItem("camHandMode"); } catch {}
+function setMode(m) {
+  mode = m; const M = MODES[m]; cal = { open: M.open, fist: M.fist };
+  try { const c = JSON.parse(localStorage.getItem(M.key)); if (c && c.open && c.fist) cal = c; localStorage.setItem("camHandMode", m); } catch {}
+  $("mAngles").setAttribute("aria-pressed", String(m === "angles")); $("mDist").setAttribute("aria-pressed", String(m === "distance"));
+  $("modeHint").textContent = M.hint; filt.forEach(f => f.x = null);
+}
 let lastRaw = null, out = [0, 0, 0, 0, 0, 0];
 
 // One Euro filter: heavy smoothing while a finger is still (kills jitter), almost none while it moves fast (no lag).
@@ -96,8 +120,10 @@ function facing(w) {
 }
 const norm = r => r.map((v, i) => Math.round(100 * Math.max(0, Math.min(1, (v - cal.open[i]) / (cal.fist[i] - cal.open[i])))));
 function saveCal(which) { if (!lastRaw) { st("No hand in view: hold your hand up first.", "err"); return; } cal[which] = lastRaw.slice();
-  try { localStorage.setItem("camHandCal", JSON.stringify(cal)); } catch {} st(`Saved "${which}" pose.`, "on"); }
+  try { localStorage.setItem(MODES[mode].key, JSON.stringify(cal)); } catch {} st(`Saved "${which}" pose (${mode === "angles" ? "finger angles" : "tip distance"}).`, "on"); }
 $("calOpen").onclick = () => saveCal("open"); $("calFist").onclick = () => saveCal("fist");
+$("mAngles").onclick = () => setMode("angles"); $("mDist").onclick = () => setMode("distance");
+setMode(mode);
 
 const bars = NAMES.map(n => { const l = document.createElement("span"); l.textContent = n; const t = document.createElement("div"); t.className = "track";
   const f = document.createElement("div"); f.className = "fill"; t.appendChild(f); const p = document.createElement("span"); p.className = "pct"; p.textContent = "0%";
@@ -118,8 +144,16 @@ async function send(v) { if (!writer || sending) return; sending = true;
 
 // camera + hand tracker
 const video = $("v"), ov = $("o"), ctx = ov.getContext("2d");
-try { video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); await video.play(); }
+const startCam = async () => { video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); await video.play(); };
+try { await startCam(); }
 catch (e) { st("No camera: " + e.message + ". Allow camera access for this page and reload.", "err"); throw e; }
+let camOn = true;
+$("camBtn").onclick = async () => {                       // off: camera light goes out, nothing is sent, the ESP32 opens the hand after 1 s
+  camOn = !camOn; $("camBtn").setAttribute("aria-pressed", String(camOn)); $("camBtn").textContent = camOn ? "Camera on" : "Camera off";
+  if (camOn) { try { await startCam(); st("Tracking. Hold your hand up.", "on"); } catch (e) { st("No camera: " + e.message, "err"); } return; }
+  video.srcObject?.getTracks().forEach(t => t.stop()); video.srcObject = null; lastRaw = null;
+  ctx.clearRect(0, 0, ov.width, ov.height); st("Camera off. The hand opens and waits.", ""); $("q").textContent = "";
+};
 st("Loading the hand tracker…");
 const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
 const opts = d => ({ baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: d }, runningMode: "VIDEO", numHands: 1 });
@@ -144,6 +178,7 @@ function drawHand(L, v) {
 }
 function frame() {
   requestAnimationFrame(frame);
+  if (!camOn || !video.srcObject) return;
   if (video.currentTime === lastT) return; lastT = video.currentTime;
   ov.width = video.videoWidth; ov.height = video.videoHeight;
   const r = hl.detectForVideo(video, performance.now());
@@ -157,7 +192,7 @@ function frame() {
   seenT = t;
   const w = r.worldLandmarks[0], L = r.landmarks[0];
   const face = facing(w), trust = Math.max(0.25, Math.min(1, (face - 0.15) / 0.35));
-  lastRaw = raw(w);
+  lastRaw = MODES[mode].raw(w);
   const n = norm(lastRaw);
   out = n.map((v, i) => Math.round(Math.max(0, Math.min(100, filt[i].f(v, t, trust)))));
   out.forEach((v, i) => { bars[i][0].style.width = v + "%"; bars[i][1].textContent = v + "%"; });

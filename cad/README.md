@@ -4,7 +4,7 @@
 
 | Path | What it is |
 |---|---|
-| `v1/print/*.3mf` | Print plates for a Bambu P1S, in build order: `H1b` palm + back plate, `T` thumb carrier (tree supports), `H2` fingers + elastic wheels, `H3` middle finger, `M4` servo tray, `N` table stand + tendon comb, `G` line guide for the front spools. PLA, 0.2 mm layers, 4 walls, 25% gyroid |
+| `v1/print/*.3mf` | Print plates for a Bambu P1S, in build order: `H1b` palm + back plate, `T` thumb carrier (tree supports), `H2` fingers + elastic wheels, `H3` middle finger, `M4` servo tray, `N` table stand + tendon comb, `G2` line guide + comb with slits (lines drop in from the top, so you don't have to untie them). PLA, 0.2 mm layers, 4 walls, 25% gyroid |
 | `v1/stl/*.stl` | Every part on its own, for reprints. Spools: `spool_32` for the fingers, `spool_26` for the thumb |
 | `hand_v1.py` | Parametric source (CadQuery). `python hand_v1.py` rebuilds every part |
 | `plates_v1.py` | Lays the parts out on plates and writes the .3mf files |

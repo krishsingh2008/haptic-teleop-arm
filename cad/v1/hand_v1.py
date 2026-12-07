@@ -473,14 +473,24 @@ ESP_HOLES = ([(sy * ESP_HOLE_DX / 2, sz * ESP_HOLE_DY / 2) for sy in (-1, 1) for
              + [(sy * ESP_HOLE_DY / 2, sz * ESP_HOLE_DX / 2) for sy in (-1, 1) for sz in (-1, 1)])    # long side front-back: USB to the back
 
 
+COMB_SLIT = 1.0      # Dec 7: lines are already tied to the spools, so each hole gets a slit up to the top face to drop the line in.
+                     # The line bends down over the comb (spool below, wall hole below), so tension holds it at the bottom of its hole.
+
+
 def tendon_comb():
-    """Bar over the front servo row that lifts the back-row tendons clear of the front spools. Prints as is."""
+    """Bar over the front servo row that lifts the back-row tendons clear of the front spools.
+    Slits from each hole to the top face; a rib under the middle makes up the stiffness the slits take away.
+    Prints upside down (top face on the bed)."""
     bar = cq.Workplane("XY").box(6, 84, 6, centered=False).translate((-35, -42, 30))
+    bar = bar.union(cq.Workplane("XY").box(6, 68, 6, centered=False).translate((-35, -34, 24)))   # rib between the posts: clears the guide sleeves (|y| >= 35) and the front spools (top z 19.4)
     for y in (16.0, 5.6, -5.6, -16.0, SLOTS['S5'][1] + THUMB_SPOOL_R - 1.9):   # last one: thumb line, tangent off the r 13 spool
         bar = bar.cut(wp(Solid.makeCylinder(1.3, 10, Vector(-36, y, 33), Vector(1, 0, 0))))
         for side in (-35.0, -29.0):                      # lead-ins both faces
             d = 1 if side < -32 else -1
             bar = bar.cut(wp(Solid.makeCone(2.0, 1.3, 0.8, Vector(side - (0.01 if d > 0 else -0.01), y, 33), Vector(d, 0, 0))))
+        bar = bar.cut(cq.Workplane("XY").box(8, COMB_SLIT, 4, centered=False).translate((-36, y - COMB_SLIT / 2, 33)))
+        v = cq.Workplane("YZ").polyline([(y - 1.5, 36.01), (y + 1.5, 36.01), (y + COMB_SLIT / 2, 35.0), (y - COMB_SLIT / 2, 35.0)]).close().extrude(8).translate((-36, 0, 0))
+        bar = bar.cut(v)                                 # V lead-in at the top of each slit
     for yy in COMB_POST_Y:
         bar = bar.cut(csk_hole((-32, yy, 36.0), (0, 0, -1), 7.0))
     return bar

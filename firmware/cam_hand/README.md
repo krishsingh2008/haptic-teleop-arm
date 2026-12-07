@@ -27,7 +27,7 @@ line under the bars shows frames per second and how squarely your palm faces the
   is edge-on, fingers hide behind each other and the tracker guesses, so the page smooths harder then.
 - **Speed-aware smoothing (One Euro filter):** while a finger is still, its jitter is smoothed out; when it moves
   fast, smoothing drops away so the robot keeps up.
-- Each finger's servo goes from its OPEN angle (line just snug) to OPEN + FIST (thumb 110, others 141). Set both
+- Each finger's servo goes from its OPEN angle (line just snug) to OPEN + FIST (thumb 100, others 141). Set both
   at the top of the sketch once you've tuned the fingers.
 - Servos move at most 8 deg per 20 ms (a full fist in about 0.35 s), so a tracking glitch can't yank the line.
 - If the page stops sending for 1 s (hand out of frame, tab closed, cable pulled), the hand opens.

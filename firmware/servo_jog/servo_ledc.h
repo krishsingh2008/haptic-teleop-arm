@@ -15,7 +15,8 @@ const int PULSE_MIN = 500;
 
 // Hard stops for servos that can't use the full range: {pin, lowest deg, highest deg}. Every sketch obeys these.
 // 16 thumb swing: measured Dec 5 as 40-95 with the old capped sketch (1000 us + 10.6 us/deg) = 1422-2003 us = 83-135 here.
-const int LIMITS[][3] = {{16, 83, 135}};
+// 11 thumb curl: 0 = open, 100 = fully closed (Dec 7). Applied before the reversal, so it's in the same degrees as the page.
+const int LIMITS[][3] = {{16, 83, 135}, {11, 0, 100}};
 
 class Servo {
   int pin_ = -1, lo_ = 500, hi_ = 2500;

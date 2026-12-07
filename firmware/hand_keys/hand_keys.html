@@ -54,7 +54,7 @@ pre { margin: 0; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(
   // S1..S6 in the order the sketch numbers them; fw = position in the firmware's thumb..pinky arrays
   const S = [
     { n: 1, name: "Index", pin: 12 }, { n: 2, name: "Middle", pin: 13 }, { n: 3, name: "Ring", pin: 14 },
-    { n: 4, name: "Pinky", pin: 15 }, { n: 5, name: "Thumb curl", pin: 11 }, { n: 6, name: "Thumb swing", pin: 16, min: 83, max: 135 }].map(s => ({ min: 0, max: 180, ...s }));   // swing: measured hard stops
+    { n: 4, name: "Pinky", pin: 15 }, { n: 5, name: "Thumb curl", pin: 11, max: 100 }, { n: 6, name: "Thumb swing", pin: 16, min: 83, max: 135 }].map(s => ({ min: 0, max: 180, ...s }));   // swing: measured hard stops
   const $ = id => document.getElementById(id);
   let sel = 0, writer = null;
   const ang = S.map(s => s.min);

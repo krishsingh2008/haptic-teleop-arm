@@ -19,7 +19,7 @@ const int SERVO_PIN[N_SERVOS] = {11, 12, 13, 14, 15, 16};  // signal wires only;
 const float S6_OUT = 83, S6_IN = 135;                        // thumb swing servo angle: out to the side (open hand), in toward the palm. Measure with hand_keys
 const float THUMB_ROT_DEG = fabsf(S6_IN - S6_OUT);         // swing travel at full thumb bend
 const float OPEN[N_FINGERS] = {0, 0, 0, 0, 0};             // thumb..pinky: servo angle where that line is just snug (find it with servo_jog). 0.24 mm of line per deg (thumb 0.23)
-const float FIST[N_FINGERS] = {110, 141, 141, 141, 141};   // thumb..pinky: degrees PAST OPEN for a full fist. fingers 141 = full fist on the r 14 drum; thumb on r 13
+const float FIST[N_FINGERS] = {100, 141, 141, 141, 141};   // thumb..pinky: degrees PAST OPEN for a full fist. fingers 141 = full fist on the r 14 drum; thumb on r 13
 const bool HAVE_FSR = false;                               // true once the fingertip FSRs are wired; false = no force limit, reads 0 N
 float s6_cmd = 0;
 uint16_t fsr_zero[N_FINGERS];                              // unloaded FSR reading at boot (tare)

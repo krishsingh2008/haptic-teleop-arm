@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/gripatronic-ultron-white.png">
+    <img src="docs/logo/gripatronic-ultron-black.png" alt="Gripatronic Ultron" width="560">
+  </picture>
+</p>
+
 # Haptic Teleop Hand
 
 A tendon-driven robot hand that copies my hand in real time, with a glove that lets me feel what each robot fingertip touches.
